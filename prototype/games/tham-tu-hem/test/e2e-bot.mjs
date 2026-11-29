@@ -2,6 +2,8 @@
 // Kiểm: đi hết vụ ra 3★, không lỗi console, nút bấm không bị che; chụp ảnh từng địa điểm + bài đăng + bảng suy luận + vạch mặt + kết vụ để soi bố cục.
 // Chạy: PORT=8871 node server.js  rồi  PORT=8871 node prototype/games/tham-tu-hem/test/e2e-bot.mjs <thư mục ảnh> [id vụ…] (mặc định: mọi vụ có file, cả mùa 2; vụ chưa có file ⇒ SKIP)
 // FASTREAD=1 ⇒ ở đoạn thoại đầu tiên bấm nút "Đọc nhanh" (D12) rồi đi tiếp; cuối mỗi vụ in "TAPS <vụ>: N" (mọi lần bấm/chạm của bot, kể cả nút Đọc nhanh).
+// D13: Đọc nhanh mặc định tắt ở Vụ 1, bật từ Vụ 2 (khi chưa bấm công tắc). FASTREAD=1 ⇒ đảm bảo BẬT (Vụ 1 bấm nút 1 lần, Vụ 2+ đã bật sẵn, không bấm);
+// FASTREAD=0 ⇒ đảm bảo TẮT (Vụ 2+ bấm nút 1 lần để tắt, như người chơi tự tắt); không đặt ⇒ để mặc định, chỉ kiểm nút đúng mặc định theo vụ.
 // VIEW=mob ⇒ 390×844 dpr 3 (chạm). VIEW=land ⇒ 844×390 dpr 2 (chạm, điện thoại xoay ngang — D5). Mặc định 1366×768 dpr 1,25.
 import { readdirSync } from "node:fs";
 import { launch, sleep } from "./cdp.mjs";
@@ -19,7 +21,8 @@ const b = await launch(OUT, Number(process.env.CDP_PORT) || 9671);
 await b.view(land ? 844 : mob ? 390 : 1366, land ? 390 : mob ? 844 : 768, mob, land ? 2 : mob ? 3 : 1.25);
 if (mob) await b.touch(true);
 let fails = 0, taps = 0, fastOn = false;
-const FAST = process.env.FASTREAD === "1";
+const FAST = process.env.FASTREAD === "1", SLOW = process.env.FASTREAD === "0";
+let curIdx = 0;
 const check = (n, c, d = "") => { console.log((c ? "PASS " : "FAIL ") + n + (d ? " — " + d : "")); if (!c) fails++; };
 // điểm bấm: tâm phần tử, nếu tâm bị điểm soi nhỏ hơn nằm đè thì dò lưới tìm chỗ lộ ra (như người chơi bấm vào phần còn thấy)
 const at = (sel) => b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e||e.closest('[hidden]')||e.disabled)return null;e.scrollIntoView({block:'nearest',inline:'center'});const r=e.getBoundingClientRect();if(!r.width)return null;
@@ -37,10 +40,18 @@ async function press(sel, wait = 40) {
 }
 const waitFor = async (expr, ms = 5000) => { for (let t = 0; t < ms; t += 80) { if (await b.ev(expr).catch(() => false)) return true; await sleep(80); } return false; };
 async function talk(ms = 2500) { if (!(await waitFor("__game.dialogOpen", ms))) return;
-  if (FAST && !fastOn) {
-    await b.ev(`(()=>{window.__snd=[];if(!HTMLMediaElement.prototype.__d12){const P=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!this.loop)__snd.push(String(this.src).split('/').pop());return P.call(this)};HTMLMediaElement.prototype.__d12=1}})()`);
-    await press("#fastReadBtn"); fastOn = true; await sleep(300);
-    check("Đọc nhanh: một lần bấm đúng 1 tiếng", (await b.ev("__snd.length")) === 1, await b.ev("JSON.stringify(__snd)")); check("Đọc nhanh bật (aria-pressed, cả đoạn trong khung)", await b.ev(`document.querySelector('#fastReadBtn').getAttribute('aria-pressed')==='true'&&localStorage.getItem('tth.fastread')==='1'&&(document.querySelector('.dlg-box.fastread')!==null||document.querySelector('.dlg-box.is-card')!==null)`)); }
+  if (!fastOn) { // đoạn thoại đầu tiên của vụ
+    fastOn = true;
+    const def = curIdx >= 1; // mặc định D13: Vụ 1 tắt, Vụ 2+ bật
+    const pressed = await b.ev("document.querySelector('#fastReadBtn').getAttribute('aria-pressed')");
+    check(`Đọc nhanh mặc định Vụ ${curIdx + 1}: ${def ? "bật" : "tắt"} (aria-pressed, chưa có khoá lưu)`, pressed === String(def) && (await b.ev("localStorage.getItem('tth.fastread')===null")) && (def ? await b.ev("!!document.querySelector('.dlg-box.fastread,.dlg-box.is-card')") : true), pressed);
+    if ((FAST && !def) || (SLOW && def)) {
+      const want = FAST;
+      await b.ev(`(()=>{window.__snd=[];if(!HTMLMediaElement.prototype.__d12){const P=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!this.loop)__snd.push(String(this.src).split('/').pop());return P.call(this)};HTMLMediaElement.prototype.__d12=1}})()`);
+      await press("#fastReadBtn"); await sleep(300);
+      check("Đọc nhanh: một lần bấm đúng 1 tiếng", (await b.ev("__snd.length")) === 1, await b.ev("JSON.stringify(__snd)"));
+      check(`Đọc nhanh ${want ? "bật" : "tắt"} (aria-pressed, khoá lưu${want ? ", cả đoạn trong khung" : ""})`, await b.ev(`document.querySelector('#fastReadBtn').getAttribute('aria-pressed')==='${want}'&&localStorage.getItem('tth.fastread')==='${want ? 1 : 0}'&&${want ? "(document.querySelector('.dlg-box.fastread')!==null||document.querySelector('.dlg-box.is-card')!==null)" : "document.querySelector('.dlg-box.fastread')===null"}`));
+    } } 
   for (let n = 0; n < 400 && (await b.ev("__game.dialogOpen")); n++) await press(".dlg-box"); }
 const esc = async () => { for (const type of ["keyDown", "keyUp"]) await b.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(80); };
 const overlay = () => b.ev("__game.overlay");
@@ -48,7 +59,7 @@ async function closeOv() { for (let i = 0; i < 5 && (await overlay()); i++) awai
 
 for (const id of ids) {
   const idx = CASES.findIndex((c) => c.id === id);
-  taps = 0; fastOn = false;
+  taps = 0; fastOn = false; curIdx = idx;
   await b.send("Page.navigate", { url: "about:blank" }); await sleep(200);
   await b.send("Storage.clearDataForOrigin", { origin: ORIGIN, storageTypes: "local_storage" });
   await b.nav(`${ORIGIN}/games/tham-tu-hem/?fast=1`);
@@ -85,7 +96,7 @@ for (const id of ids) {
       if (a.type === "bonus") { await waitFor("__game.screen==='result'"); await press(`[data-bonus="${a.id}"][data-choice="${a.choice}"]`); await talk(); continue; }
     }
     await sleep(600); await b.shot(`${OUT}/${id}-${V}-ket-vu.png`);
-    console.log(`TAPS ${id}: ${taps}${FAST ? " (Đọc nhanh)" : ""}`);
+    console.log(`TAPS ${id}: ${taps}${FAST ? " (Đọc nhanh)" : SLOW ? " (tắt Đọc nhanh)" : idx >= 1 ? " (Đọc nhanh mặc định)" : ""}`);
     check(`${id}: giải trọn qua giao diện ra 3★`, await b.ev("!!__game.state&&__game.state.phase==='done'&&__game.state.result.stars===3"), JSON.stringify(await b.ev("__game.state&&{ph:__game.state.phase,r:__game.state.result}")));
   } catch (e) { check(`${id}: kịch bản`, false, e.message); }
 }

@@ -3,16 +3,20 @@
 // Mỗi mục HIỆN RA thì gọi ctx.read(text) ⇒ nhặt [[từ khoá]]. Tua: chạy nhanh tới thẻ kế tiếp (thẻ vẫn hiện để không lỡ vật chứng), chữ bị tua vẫn tính là đã đọc.
 // Đọc nhanh (D12, công tắc nhớ trong localStorage "tth.fastread"): mọi dòng liền nhau tới thẻ kế tiếp hiện CẢ ĐOẠN một lần, không gõ chữ dần;
 // một chạm qua cả đoạn. Khác Tua: chữ vẫn hiện để đọc, chỉ bớt chạm.
+// D13: chưa bấm công tắc lần nào ⇒ Vụ 1 tắt, từ Vụ 2 bật (core/fastread.js). ctx.caseNo() cho biết đang ở vụ mấy.
 import { h, clear, icon } from "./dom.js?v=t10";
 import { segments, norm } from "../core/text.js?v=t10";
 import { portraitEl, setPortrait, portraitSize, accentOf } from "./art.js?v=t10";
 import { blip, play as sfx } from "./sfx.js?v=t10";
+import { FASTREAD_KEY, fastReadFor } from "../core/fastread.js?v=d13";
 
 const LEFT = new Set(["me", "teo"]);
 const CPS = 46; // ký tự / giây
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const FASTREAD_KEY = "tth.fastread";
-export function fastRead() { try { return localStorage.getItem(FASTREAD_KEY) === "1"; } catch { return false; } }
+export { FASTREAD_KEY };
+function storedFastRead() { try { return localStorage.getItem(FASTREAD_KEY); } catch { return null; } }
+/** Giá trị Đọc nhanh thật sự áp dụng cho vụ số caseNo (đã tính mặc định theo vụ). */
+export function fastRead(caseNo = 1) { return fastReadFor(storedFastRead(), caseNo); }
 export function setFastRead(on) { try { localStorage.setItem(FASTREAD_KEY, on ? "1" : "0"); } catch {} }
 
 export function renderText(text, words, cls = "w") {
@@ -20,12 +24,13 @@ export function renderText(text, words, cls = "w") {
 }
 
 export function createDialog(root, ctx) {
+  const isFast = () => fastRead(ctx.caseNo ? ctx.caseNo() : 1);
   let queue = [], idx = 0, typing = null, resolve = null, shown = 0, full = "", cur = null, end = 0, heard = false;
   const left = h("div.dlg-side.dlg-left"), right = h("div.dlg-side.dlg-right");
   const name = h("div.dlg-name"), text = h("div.dlg-text", { "aria-live": "polite" }), card = h("div.dlg-card");
   const more = h("span.dlg-more", { "aria-hidden": "true" }, "▼");
   const skip = h("button.btn.btn--sm.dlg-skip", { type: "button", title: "Tua (bỏ qua thoại tới thẻ kế tiếp)", onclick: (e) => { e.stopPropagation(); ff(); } }, icon("skip", 16), " Tua");
-  const fastBtn = h("button.btn.btn--sm.dlg-fast", { type: "button", id: "fastReadBtn", "aria-pressed": String(fastRead()), title: "Đọc nhanh: hiện cả đoạn thoại một lần, chạm một lần để qua", onclick: (e) => { e.stopPropagation(); toggleFast(); } }, h("span.dlg-fast-box", { "aria-hidden": "true" }), " Đọc nhanh");
+  const fastBtn = h("button.btn.btn--sm.dlg-fast", { type: "button", id: "fastReadBtn", "aria-pressed": String(isFast()), title: "Đọc nhanh: hiện cả đoạn thoại một lần, chạm một lần để qua", onclick: (e) => { e.stopPropagation(); toggleFast(); } }, h("span.dlg-fast-box", { "aria-hidden": "true" }), " Đọc nhanh");
   const box = h("div.dlg-box", name, text, card, h("div.dlg-ctl", fastBtn, skip, more));
   const layer = h("div.dlg", { id: "dlg", hidden: true, onclick: (e) => { if (!e.target.closest(".dlg-ctl button")) next(); } }, h("div.dlg-stage", left, right), box);
   root.append(layer);
@@ -50,7 +55,7 @@ export function createDialog(root, ctx) {
     cur = it; end = idx + 1; clearInterval(typing); typing = null;
     card.hidden = true; text.hidden = false; clear(card);
     box.classList.remove("narr", "is-card", "fastread");
-    if (it.t === "line" && fastRead()) return showPassage();
+    if (it.t === "line" && isFast()) return showPassage();
     if (it.t === "line") {
       const l = norm(it);
       ctx.read(l.text);
@@ -100,7 +105,7 @@ export function createDialog(root, ctx) {
     text.scrollTop = 0;
   }
   function toggleFast() {
-    const on = !fastRead();
+    const on = !isFast();
     setFastRead(on); fastBtn.setAttribute("aria-pressed", String(on));
     // đổi ngay trên đoạn đang xem: bật ⇒ hiện cả đoạn từ dòng hiện tại; tắt ⇒ về từng dòng, từ dòng hiện tại
     heard = false;
@@ -167,6 +172,7 @@ export function createDialog(root, ctx) {
       if (!list.length) return Promise.resolve();
       if (resolve) { queue.push(...list); return new Promise((r) => { const prev = resolve; resolve = () => { prev(); r(); }; }); }
       queue = list; idx = 0; end = 0;
+      fastBtn.setAttribute("aria-pressed", String(isFast())); // vụ đổi ⇒ mặc định đổi (D13)
       layer.hidden = false; document.body.classList.add("dlg-open");
       return new Promise((r) => { resolve = r; showItem(queue[0]); layer.focus?.(); });
     },

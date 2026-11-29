@@ -301,3 +301,29 @@ article.tile--sponsor { cursor: default; }
 .donate__x:hover { background: #22344c; }
 .donate__x:focus-visible { outline: 2px solid var(--px-gold, #f7c96d); outline-offset: -4px; }
 @media (max-width: 360px) { .donate__box { padding: 14px 12px 12px; } .donate__qr { min-width: 240px; } }
+
+/* ---------- D13 (chủ dự án: "thu nhỏ Sảnh chờ"): điện thoại dọc — khung sảnh GỌN HƠN Ở MỌI TRẠNG THÁI (không đổi theo số phòng),
+   băng "Tựa game của tuần" giữ 96 px (thấp hơn thì mất tên game), khoảng cách quanh tiêu đề kệ gọn ⇒ 360×640 thấy hàng game đầu. Ô mã / Vào / Tạo phòng vẫn cùng toạ độ
+   ở 0 / 1 / 5 phòng (chỉ nội dung ô danh sách đổi). ---------- */
+@media (max-width: 720px) and (orientation: portrait) {
+  .arena { gap: 10px; margin-bottom: 8px; }
+  .portal .lobby, .portal .lobby.is-empty { gap: 6px; }
+  .portal .lobby__head { padding: 6px 12px; }
+  .portal .lobby__title { font-size: 15px; }
+  .portal .lobby__bar { padding-top: 20px; }
+  .portal .pin__label { font-size: 12px; }
+  .lobby__body { height: 54px; }
+  .lobby__lists { padding-top: 2px; }
+  .room { padding: 3px 6px 3px 4px; gap: 7px; grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .room__art { width: 44px; height: 33px; }
+  .room__info { gap: 1px; }
+  .room__name { font-size: 13px; }
+  .room__go { min-height: 44px; }
+  .portal .lobby__empty { padding: 2px 15px 4px; font-size: 12.5px; line-height: 1.35; }
+  .shelves__head { margin-bottom: 6px; gap: 8px; }
+  .shelf__title { margin-bottom: 8px; }
+}
+/* D13: điện thoại màn thấp (≤ 700 px cao): bỏ dòng mô tả dưới tên kệ (vd "Mở tiệm, nuôi trại…") ⇒ 360×640 lộ hàng ô game đầu. Màn cao giữ nguyên. */
+@media (max-width: 720px) and (orientation: portrait) and (max-height: 700px) {
+  .shelf__hint { display: none; }
+}
