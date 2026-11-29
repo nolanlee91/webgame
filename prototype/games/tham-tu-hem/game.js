@@ -9,10 +9,10 @@ import { plain } from "./core/text.js?v=t10";
 import { makeSave, browserStorage } from "./save.js?v=t10";
 import { setManifest, registerSheets, preloadCaseArt } from "./ui/art.js?v=t10";
 import { h, $, clear, icon, toast, confirmBox, choiceBox } from "./ui/dom.js?v=t10";
-import { createDialog } from "./ui/dialog.js?v=d12";
+import { createDialog } from "./ui/dialog.js?v=d13";
 import { soundsFor, unlockSound, muted, setMuted, musicOn, setMusic, setScene, play as sfx, soundDebug } from "./ui/sfx.js?v=t10";
-import * as S from "./ui/screens.js?v=d12";
-import * as P from "./ui/panels.js?v=d12";
+import * as S from "./ui/screens.js?v=d13";
+import * as P from "./ui/panels.js?v=d13";
 import { stamp, shake, crackLens } from "./ui/fx.js?v=t10";
 
 const params = new URLSearchParams(location.search);
@@ -290,7 +290,7 @@ async function boot() {
     if (e.c && raw?.phase === "done") { const s = sanitizeRun(e.c, raw); if (s?.phase === "done") G.profile = recordSolve(G.profile, e.c, s).p; else delete G.profile.runs[e.id]; }
   }
   store.write(G.profile);
-  app.dialog = createDialog(document.body, { caseId: () => G.c?.id || "", name: app.name, words: app.words, read: app.read, textOf: app.textOf, card: (it) => P.dialogCard(app, it), fast: () => params.get("fast") === "1" });
+  app.dialog = createDialog(document.body, { caseId: () => G.c?.id || "", caseNo: () => CASES.find((c) => c.id === G.c?.id)?.no || 0, name: app.name, words: app.words, read: app.read, textOf: app.textOf, card: (it) => P.dialogCard(app, it), fast: () => params.get("fast") === "1" });
   app.refreshCatalog = () => {
     const real = app.real();
     G.cat.forEach((e) => { e.open = e.dev || isUnlocked(G.profile, real, real.indexOf(e)); });
